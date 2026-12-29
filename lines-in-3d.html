@@ -17,8 +17,10 @@ canvas{width:100%;aspect-ratio:1;background:var(--panel);touch-action:none;curso
 button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--grid);padding:6px 12px;margin:0 6px 8px 0;cursor:pointer}
 fieldset{border:0;border-top:3px solid var(--a);background:var(--panel);margin:0 0 12px;padding:8px 12px}
 fieldset+fieldset{border-color:var(--b)}
-label{display:grid;grid-template-columns:5.5em 1fr 2.5em;gap:8px;align-items:center}
-input{width:100%}
+label{display:grid;grid-template-columns:5.5em 1fr 5em;gap:8px;align-items:center}
+input{width:100%;font:inherit;min-width:0}
+.lim{background:var(--panel);padding:8px 12px;margin-bottom:12px}
+.lim label{grid-template-columns:7em 1fr 1fr}
 #out{font-size:1.05rem;min-height:5em}
 .eq{font-variant-numeric:tabular-nums}
 </style></head><body><main>
@@ -34,27 +36,28 @@ input{width:100%}
 <script>
 const $=id=>document.getElementById(id);
 const presets={Intersecting:[[-1,-1,1,1,1,0],[-1,3,-1,1,-1,1]],Parallel:[[-2,-1,0,2,1,1],[-2,2,1,2,1,1]],Skew:[[0,0,-1.5,1,1,0],[0,0,1.5,1,-1,0]]};
-let L,yaw=-.7,pitch=.45;
+let R=4,lim=[[-5,5],[-5,5]],L,yaw=-.7,pitch=.45;
 const names=['Point x','Point y','Point z','Direction x','Direction y','Direction z'];
-$('side').innerHTML=[0,1].map(i=>`<fieldset><legend>Line ${i+1}</legend><div class="eq" id="eq${i}"></div>${names.map((n,j)=>`<label>${n}<input type="range" min="-4" max="4" step="0.5" id="s${i}${j}"><output id="o${i}${j}"></output></label>`).join('')}</fieldset>`).join('');
+$('side').innerHTML=`<div class="lim"><strong>Slider limits (min, max)</strong>${['Points','Directions'].map((n,g)=>`<label>${n}${[0,1].map(m=>`<input type="number" step="any" id="m${g}${m}" aria-label="${n} ${m?'maximum':'minimum'}">`).join('')}</label>`).join('')}</div>`+[0,1].map(i=>`<fieldset><legend>Line ${i+1}</legend><div class="eq" id="eq${i}"></div>${names.map((n,j)=>`<label>${n}<input type="range" step="any" id="s${i}${j}"><input type="number" step="any" id="o${i}${j}" aria-label="Line ${i+1} ${n}"></label>`).join('')}</fieldset>`).join('');
 const add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a),f=v=>+v.toFixed(2);
 const vec=a=>'('+a.map(f).join(', ')+')';
 const cv=$('c'),x=cv.getContext('2d');
 let W;
-function proj(p){const c=Math.cos(yaw),s=Math.sin(yaw),u=p[0]*c-p[1]*s,v=p[0]*s+p[1]*c,k=W/15;return[W/2+u*k,W/2-(p[2]*Math.cos(pitch)+v*Math.sin(pitch))*k]}
+function proj(p){const c=Math.cos(yaw),s=Math.sin(yaw),u=p[0]*c-p[1]*s,v=p[0]*s+p[1]*c,k=W/(R*3.75);return[W/2+u*k,W/2-(p[2]*Math.cos(pitch)+v*Math.sin(pitch))*k]}
 function seg(a,b,col,w=1,dash=[],alpha=1){x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash);x.globalAlpha=alpha;x.beginPath();x.moveTo(...proj(a));x.lineTo(...proj(b));x.stroke();x.globalAlpha=1}
 function dotAt(p,col){x.fillStyle=col;x.beginPath();x.arc(...proj(p),5,0,7);x.fill()}
-function clip(P,d){let lo=-1e9,hi=1e9;for(let i=0;i<3;i++){if(!d[i]){if(Math.abs(P[i])>4)return null;continue}let a=(-4-P[i])/d[i],b=(4-P[i])/d[i];lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}return lo<hi?[add(P,d,lo),add(P,d,hi)]:null}
+function clip(P,d){let lo=-1e9,hi=1e9;for(let i=0;i<3;i++){if(!d[i]){if(Math.abs(P[i])>R)return null;continue}let a=(-R-P[i])/d[i],b=(R-P[i])/d[i];lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}return lo<hi?[add(P,d,lo),add(P,d,hi)]:null}
 function draw(){
 const r=devicePixelRatio||1;W=cv.clientWidth;cv.width=cv.height=W*r;x.setTransform(r,0,0,r,0,0);
+R=Math.max(4,Math.ceil(Math.max(...L.flatMap(l=>l.slice(0,3).map(Math.abs)))));
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n),ink=css('--ink'),g=css('--grid'),col=[css('--a'),css('--b')],gr=css('--g');
-for(let i=-4;i<=4;i++){seg([i,-4,-4],[i,4,-4],g);seg([-4,i,-4],[4,i,-4],g)}
+for(let j=-8;j<=8;j++){const i=j*R/8;seg([i,-R,-R],[i,R,-R],g);seg([-R,i,-R],[R,i,-R],g)}
 x.font='14px system-ui';
-[['x',0],['y',1],['z',2]].forEach(([n,i])=>{const e=[0,0,0];e[i]=4.6;seg([0,0,0],e,ink,1,[],.5);x.fillStyle=ink;x.fillText(n,...proj(e))});
+[['x',0],['y',1],['z',2]].forEach(([n,i])=>{const e=[0,0,0];e[i]=R*1.15;seg([0,0,0],e,ink,1,[],.5);x.fillStyle=ink;x.fillText(n,...proj(e))});
 L.forEach((l,i)=>{const P=l.slice(0,3),d=l.slice(3);$('eq'+i).textContent=`r = ${vec(P)} + ${i?'s':'t'} ${vec(d)}`;const e=len(d)&&clip(P,d);if(!e)return;
-seg([e[0][0],e[0][1],-4],[e[1][0],e[1][1],-4],col[i],2,[],.3);
-e.forEach(p=>seg(p,[p[0],p[1],-4],col[i],1,[2,4],.5));
-seg(e[0],e[1],col[i],3.5);if(P.every(v=>Math.abs(v)<=4))dotAt(P,col[i])});
+seg([e[0][0],e[0][1],-R],[e[1][0],e[1][1],-R],col[i],2,[],.3);
+e.forEach(p=>seg(p,[p[0],p[1],-R],col[i],1,[2,4],.5));
+seg(e[0],e[1],col[i],3.5);if(P.every(v=>Math.abs(v)<=R))dotAt(P,col[i])});
 const [P,Q]=L.map(l=>l.slice(0,3)),[d,e]=L.map(l=>l.slice(3));
 if(!len(d)||!len(e)){$('out').textContent='A direction of (0, 0, 0) doesn’t make a line. Change one of its direction sliders.';return}
 const n=cross(d,e),w=add(Q,P,-1),angle=Math.acos(Math.min(1,Math.abs(dot(d,e))/len(d)/len(e)))*180/Math.PI;
@@ -64,11 +67,18 @@ if(dist<1e-9){title='Coincident';why='Both equations describe the same line.'}el
 else{const t=dot(cross(w,e),n)/dot(n,n),s=dot(cross(w,d),n)/dot(n,n);A=add(P,d,t);B=add(Q,e,s);dist=len(add(B,A,-1));
 if(dist<1e-9){title='Intersecting';why=`They meet at ${vec(A)}, where t = ${f(t)} and s = ${f(s)}.`}else{title='Skew';why='They aren’t parallel and never meet, so no single plane holds both.'}}
 if(dist>1e-9){seg(A,B,gr,2.5,[6,4]);dotAt(A,gr);dotAt(B,gr)}else if(len(n)>1e-9)dotAt(A,gr);
-$('out').innerHTML=`<strong>${title}.</strong> ${why}<br>Angle: ${f(angle)}°. Shortest distance: ${f(dist)}.`;
+$('out').innerHTML=`<strong>${title}.</strong> ${why}<br>Angle: ${f(angle)}°. Shortest distance: ${dist>1e-9&&dist<.01?'less than 0.01':f(dist)}.`;
 }
-function sync(){L.forEach((l,i)=>l.forEach((v,j)=>{$(`s${i}${j}`).value=v;$(`o${i}${j}`).textContent=v}));draw()}
+function sync(typing){
+L.forEach(l=>l.forEach((v,j)=>{const m=lim[j<3?0:1];m[0]=Math.min(m[0],v);m[1]=Math.max(m[1],v)}));
+lim.forEach((m,g)=>m.forEach((v,k)=>$(`m${g}${k}`).value=v));
+L.forEach((l,i)=>l.forEach((v,j)=>{const s=$(`s${i}${j}`);[s.min,s.max]=lim[j<3?0:1];s.value=v;if($(`o${i}${j}`)!==typing)$(`o${i}${j}`).value=v}));draw()}
 for(const k in presets){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{L=presets[k].map(a=>[...a]);sync()};$('presets').append(b)}
-$('side').oninput=e=>{const[,i,j]=e.target.id;L[i][j]=+e.target.value;sync()};
+$('side').oninput=e=>{const[t,i,j]=e.target.id,v=e.target.value;if(t==='s'){L[i][j]=Math.round(v*100)/100;sync()}};
+$('side').onchange=e=>{const[t,i,j]=e.target.id,v=e.target.valueAsNumber;
+if(t==='o'&&Number.isFinite(v))L[i][j]=v;
+if(t==='m'&&Number.isFinite(v)){const m=[...lim[i]];m[j]=v;if(m[0]<m[1]){lim[i]=m;const k=i==0?0:3;L.forEach(l=>{for(let n=k;n<k+3;n++)l[n]=Math.min(m[1],Math.max(m[0],l[n]))})}}
+if(t!=='s')sync()};
 let last;
 cv.onpointerdown=e=>{last=e;cv.setPointerCapture(e.pointerId)};
 cv.onpointerup=cv.onpointercancel=()=>last=null;
