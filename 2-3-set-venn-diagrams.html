@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Venn Diagrams: Sets and Complements</title>
+<meta name="claude:search" content="An interactive Venn diagram with two or three overlapping sets in a universal set. Name the sets and choose a set or its complement to highlight it in colour.">
+<style>
+:root{color-scheme:light;--bg:#eef2f6;--panel:#fff;--ink:#17233a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101a2c;--panel:#18253d;--ink:#e7edf7}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101a2c;--panel:#18253d;--ink:#e7edf7}
+body{margin:0 auto;max-width:760px;padding:16px;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif}
+h1{font-size:1.5rem;margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:12px}
+input[type=text]{font:inherit;width:9em;color:var(--ink);background:var(--panel);border:1px solid #8492a8;padding:4px 8px}
+svg{width:100%;height:auto;background:var(--panel)}
+.line{fill:none;stroke:var(--ink);stroke-width:2.5}
+text{fill:var(--ink);font-size:24px;font-weight:600}
+#said{font-weight:600}
+</style>
+</head>
+<body>
+<h1>Venn diagrams: sets and complements</h1>
+<div class="row" role="radiogroup" aria-label="Number of sets">
+  <label><input type="radio" name="m" value="2" checked> 2 sets</label>
+  <label><input type="radio" name="m" value="3"> 3 sets</label>
+</div>
+<div class="row">
+  <label>Set 1 name <input type="text" id="n0" value="A" maxlength="14"></label>
+  <label>Set 2 name <input type="text" id="n1" value="B" maxlength="14"></label>
+  <label id="third">Set 3 name <input type="text" id="n2" value="C" maxlength="14"></label>
+</div>
+<div class="row" id="boxes" role="group" aria-label="Regions to highlight"></div>
+<svg id="svg" viewBox="0 0 600 440" role="img" aria-labelledby="said"></svg>
+<p id="said" aria-live="polite"></p>
+<script>
+const $=id=>document.getElementById(id);
+const colours=['#3b82f6','#f97316','#22a06b','#a855f7','#e11d48','#eab308'];
+const layout={2:{r:125,c:[[230,225],[370,225]],t:[[180,82],[420,82]]},
+  3:{r:115,c:[[235,175],[365,175],[300,285]],t:[[160,50],[440,50],[300,424]]}};
+$('boxes').innerHTML=colours.map((c,k)=>`<label><input type="checkbox" name="r" value="${k}"${k?'':' checked'}> <span style="border-bottom:5px solid ${c}"></span></label>`).join('');
+function show(){
+  const n=+document.querySelector('[name=m]:checked').value, L=layout[n];
+  const set=[0,1,2].map(i=>$('n'+i).value.trim()||'ABC'[i]);
+  const names=set.flatMap(s=>[s,s+'′']);
+  $('third').hidden=n<3;
+  document.querySelectorAll('[name=r]').forEach((e,k)=>{e.parentNode.hidden=k>=n*2;e.nextElementSibling.textContent=names[k]});
+  const on=[...document.querySelectorAll('[name=r]:checked')].map(e=>+e.value).filter(k=>k<n*2);
+  const circle=(i,extra)=>`<circle cx="${L.c[i][0]}" cy="${L.c[i][1]}" r="${L.r}" ${extra}/>`;
+  const masks=L.c.map((c,i)=>`<mask id="out${i}"><rect width="600" height="440" fill="#fff"/>${circle(i,'fill="#000"')}</mask>`).join('');
+  const shade=on.map(k=>{const i=k>>1,f=`fill="${colours[k]}" fill-opacity="0.35"`;
+    return k%2?`<rect x="10" y="10" width="580" height="420" ${f} mask="url(#out${i})"/>`:circle(i,f)}).join('');
+  $('svg').innerHTML=`<defs>${masks}</defs>${shade}<rect class="line" x="10" y="10" width="580" height="420"/>${L.c.map((c,i)=>circle(i,'class="line"')).join('')}<text x="26" y="42">U</text>`;
+  L.t.forEach((t,i)=>{const e=document.createElementNS('http://www.w3.org/2000/svg','text');e.setAttribute('x',t[0]);e.setAttribute('y',t[1]);e.setAttribute('text-anchor','middle');e.textContent=set[i];$('svg').append(e)});
+  const sel=on.map(k=>names[k]);
+  const meet=[...Array(1<<n).keys()].some(m=>on.every(k=>((m>>(k>>1))&1)!==k%2));
+  $('said').textContent=!on.length?'Tick a box to highlight a region.':on.length<2?`Highlighted: ${sel[0]}`:
+    `Any colour: ${sel.join(' ∪ ')}. Where all selected colours overlap: ${sel.join(' ∩ ')}${meet?'':' = ∅ (no overlap)'}.`;
+}
+document.addEventListener('input',show);
+document.addEventListener('change',show);
+show();
+</script>
+</body>
+</html>
